@@ -18,7 +18,7 @@ pub enum Commands {
         #[arg(short, long, help = "项目描述")]
         description: String,
         
-        #[arg(short, long, help = "项目路径（可选，默认为当前目录）")]
+        #[arg(short, long, help = "项目路径（可选，默认为配置的默认目录）")]
         path: Option<String>,
     },
     
@@ -45,12 +45,42 @@ pub enum Commands {
     
     #[command(name = "init", about = "初始化项目")]
     Init {
-        #[arg(short, long, help = "项目路径（可选，默认为当前目录）")]
-        path: Option<String>,
+        #[arg(short, long, help = "项目名称")]
+        name: String,
         
         #[arg(short, long, help = "AI CODING工具类型")]
         tool: AITool,
+        
+        #[arg(short, long, help = "是否覆盖已存在的文件（默认不覆盖）", default_value_t = false)]
+        force: bool,
     },
+    
+    #[command(name = "config", about = "配置管理")]
+    Config {
+        #[command(subcommand)]
+        subcommand: ConfigSubcommand,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+pub enum ConfigSubcommand {
+    #[command(name = "get", about = "获取配置项")]
+    Get {
+        #[arg(help = "配置项名称")]
+        key: String,
+    },
+    
+    #[command(name = "set", about = "设置配置项")]
+    Set {
+        #[arg(help = "配置项名称")]
+        key: String,
+        
+        #[arg(help = "配置项值")]
+        value: String,
+    },
+    
+    #[command(name = "list", about = "列出所有配置")]
+    List,
 }
 
 #[derive(Debug, Clone, clap::ValueEnum)]
