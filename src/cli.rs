@@ -45,8 +45,8 @@ pub enum Commands {
     
     #[command(name = "init", about = "初始化项目")]
     Init {
-        #[arg(short, long, help = "项目路径（可选，默认为当前目录）")]
-        path: Option<String>,
+        #[arg(short, long, help = "项目名称")]
+        name: String,
         
         #[arg(short, long, help = "AI CODING工具类型")]
         tool: AITool,

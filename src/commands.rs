@@ -21,8 +21,8 @@ pub fn run(cli: Cli) -> Result<()> {
         Commands::Delete { name } => {
             delete_project(&name)
         }
-        Commands::Init { path, tool } => {
-            init_project(path, tool)
+        Commands::Init { name, tool } => {
+            init_project(name, tool)
         }
     }
 }
@@ -141,12 +141,13 @@ fn delete_project(name: &str) -> Result<()> {
     Ok(())
 }
 
-fn init_project(path: Option<String>, tool: AITool) -> Result<()> {
-    let project_path = if let Some(p) = path {
-        PathBuf::from(p)
-    } else {
-        std::env::current_dir().context("无法获取当前目录")?
-    };
+fn init_project(name: String, tool: AITool) -> Result<()> {
+    let projects = load_projects()?;
+    
+    let project = projects.find(&name)
+        .with_context(|| format!("项目 '{}' 不存在", name))?;
+    
+    let project_path = PathBuf::from(&project.path);
     
     if !project_path.exists() {
         anyhow::bail!("项目路径不存在: {:?}", project_path);
@@ -158,27 +159,45 @@ fn init_project(path: Option<String>, tool: AITool) -> Result<()> {
     
     let tool_name = tool.to_string();
     let template_dir = get_template_dir()?;
-    let tool_template_dir = template_dir.join(&tool_name);
+    let tool_template_dir_name = format!(".{}", tool_name);
+    let tool_template_dir = template_dir.join(&tool_template_dir_name);
     
     if !tool_template_dir.exists() {
-        println!("⚠️  未找到 '{}' 的模板文件", tool_name);
+        println!("⚠️  未找到 '{}' 的模板文件", tool_template_dir_name);
         println!("   支持的AI工具: {}", get_supported_tools().join(", "));
+        println!("   模板目录结构示例: p-template/.trae/, p-template/.cursor/ 等");
         println!("   请在模板目录中添加对应模板: {:?}", tool_template_dir);
         
-        update_project_ai_tool(&project_path, &tool_name)?;
+        update_project_ai_tool_by_name(&name, &tool_name)?;
         return Ok(());
     }
     
     copy_template(&tool_template_dir, &project_path)?;
-    update_project_ai_tool(&project_path, &tool_name)?;
+    update_project_ai_tool_by_name(&name, &tool_name)?;
     
-    println!("✅ 项目初始化成功！");
+    println!("✅ 项目 '{}' 初始化成功！", name);
     println!("   路径: {:?}", project_path);
     println!("   AI工具: {}", tool_name);
+    println!("   模板来源: {:?}", tool_template_dir);
     
     Ok(())
 }
 
+fn update_project_ai_tool_by_name(name: &str, tool_name: &str) -> Result<()> {
+    let mut projects = load_projects()?;
+    
+    if let Some(project) = projects.find_mut(name) {
+        project.set_ai_tool(tool_name.to_string());
+        save_projects(&projects)?;
+        println!("✅ 已更新项目的AI工具配置");
+        return Ok(());
+    }
+    
+    println!("ℹ️  未找到项目 '{}'", name);
+    Ok(())
+}
+
+#[allow(dead_code)]
 fn update_project_ai_tool(project_path: &PathBuf, tool_name: &str) -> Result<()> {
     let mut projects = load_projects()?;
     let path_str = project_path.to_string_lossy().to_string();

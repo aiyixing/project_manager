@@ -1,0 +1,22 @@
+{
+  "models": [
+    {
+      "title": "Default",
+      "provider": "openai",
+      "model": "gpt-4",
+      "apiKey": "YOUR_API_KEY"
+    }
+  ],
+  "customCommands": [
+    {
+      "name": "test",
+      "prompt": "Write a comprehensive set of unit tests for the selected code. It should setup, run tests that check for correctness including edge cases. It should be thorough, well structured, and use descriptive names for the tests.",
+      "description": "Write unit tests for selected code"
+    }
+  ],
+  "tabAutocompleteModel": {
+    "title": "Autocomplete",
+    "provider": "openai",
+    "model": "gpt-3.5-turbo"
+  }
+}
