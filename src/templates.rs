@@ -3,6 +3,9 @@ use std::fs;
 use std::path::PathBuf;
 use walkdir::WalkDir;
 
+use crate::models::InitResult;
+use crate::storage::load_app_config;
+
 pub const TEMPLATE_DIR_NAME: &str = "p-template";
 
 pub const SUPPORTED_TOOLS: [&str; 5] = [
@@ -18,6 +21,15 @@ pub fn get_supported_tools() -> Vec<String> {
 }
 
 pub fn get_template_dir() -> Result<PathBuf> {
+    if let Ok(config) = load_app_config() {
+        if let Some(custom_template_dir) = config.template_dir {
+            let template_dir = PathBuf::from(&custom_template_dir);
+            if template_dir.exists() {
+                return Ok(template_dir);
+            }
+        }
+    }
+    
     if let Ok(current_dir) = std::env::current_dir() {
         let template_dir = current_dir.join(TEMPLATE_DIR_NAME);
         if template_dir.exists() {
@@ -36,17 +48,6 @@ pub fn get_template_dir() -> Result<PathBuf> {
     
     let project_root = find_project_root()?;
     let template_dir = project_root.join(TEMPLATE_DIR_NAME);
-    
-    if !template_dir.exists() {
-        println!("ℹ️  模板目录不存在: {:?}", template_dir);
-        println!("   请创建模板目录结构:");
-        println!("   {}/", TEMPLATE_DIR_NAME);
-        for tool in SUPPORTED_TOOLS.iter() {
-            println!("      ├── .{}/", tool);
-        }
-        println!();
-        println!("   或者使用 --help 查看更多帮助");
-    }
     
     Ok(template_dir)
 }
@@ -80,7 +81,12 @@ fn find_project_root() -> Result<PathBuf> {
         .context("无法确定项目根目录，请在包含 p-template 目录的位置运行命令")
 }
 
-pub fn copy_template(source_dir: &PathBuf, target_dir: &PathBuf) -> Result<()> {
+pub fn copy_template(
+    source_dir: &PathBuf,
+    target_dir: &PathBuf,
+    force: bool,
+    result: &mut InitResult,
+) -> Result<()> {
     if !source_dir.exists() {
         anyhow::bail!("模板目录不存在: {:?}", source_dir);
     }
@@ -90,8 +96,6 @@ pub fn copy_template(source_dir: &PathBuf, target_dir: &PathBuf) -> Result<()> {
             .with_context(|| format!("无法创建目标目录: {:?}", target_dir))?;
     }
     
-    let mut copied_count = 0;
-    
     for entry in WalkDir::new(source_dir) {
         let entry = entry?;
         let source_path = entry.path();
@@ -100,6 +104,7 @@ pub fn copy_template(source_dir: &PathBuf, target_dir: &PathBuf) -> Result<()> {
             let relative_path = source_path.strip_prefix(source_dir)
                 .context("无法计算相对路径")?;
             let target_path = target_dir.join(relative_path);
+            let relative_str = relative_path.to_string_lossy().to_string();
             
             if let Some(parent) = target_path.parent() {
                 if !parent.exists() {
@@ -108,23 +113,16 @@ pub fn copy_template(source_dir: &PathBuf, target_dir: &PathBuf) -> Result<()> {
                 }
             }
             
-            if target_path.exists() {
-                println!("⚠️  跳过已存在的文件: {:?}", relative_path);
+            if target_path.exists() && !force {
+                result.add_skipped(relative_str);
                 continue;
             }
             
             fs::copy(source_path, &target_path)
                 .with_context(|| format!("无法复制文件: {:?} -> {:?}", source_path, target_path))?;
             
-            println!("✅ 已复制: {:?}", relative_path);
-            copied_count += 1;
+            result.add_copied(relative_str);
         }
-    }
-    
-    if copied_count == 0 {
-        println!("ℹ️  没有文件被复制（所有文件可能已存在）");
-    } else {
-        println!("✅ 共复制了 {} 个文件", copied_count);
     }
     
     Ok(())
